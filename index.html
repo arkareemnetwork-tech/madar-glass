@@ -348,5 +348,99 @@ document.getElementById("quoteForm").addEventListener("submit", function (e) {
 });
 document.getElementById("copyPhone").addEventListener("click", async function(){ try{ await navigator.clipboard.writeText("0502724257"); this.textContent="تم النسخ"; }catch(e){ this.textContent="0502724257"; } setTimeout(()=>{this.textContent="نسخ الرقم";},2000); });
 </script>
+<!-- بوت استفسارات مدار — بيانات خرائط Google المؤكدة فقط، وتحويل واتساب عند غياب المعلومة -->
+<style>
+#madarBotBtn{position:fixed;bottom:20px;inset-inline-start:20px;z-index:9998;background:#0f1e3e;color:#fff;border:2px solid #d4af37;border-radius:999px;padding:13px 20px;font:inherit;font-weight:800;cursor:pointer;box-shadow:0 12px 30px rgba(15,30,62,.35)}
+#madarBotBtn:hover{background:#16294f}
+#madarBot{position:fixed;bottom:86px;inset-inline-start:20px;z-index:9999;width:min(380px,calc(100vw - 32px));height:min(560px,calc(100dvh - 120px));display:none;flex-direction:column;background:#fffdf7;border:1px solid #e7dcc3;border-radius:22px;overflow:hidden;box-shadow:0 24px 60px rgba(15,30,62,.35);font-family:"Noto Sans Arabic",Tahoma,Arial,sans-serif;color:#0f1e3e}
+#madarBot.open{display:flex}
+#madarBot .mb-head{background:#0f1e3e;color:#fff;padding:15px 18px;display:flex;justify-content:space-between;align-items:center}
+#madarBot .mb-head b{font-size:18px}
+#madarBot .mb-head small{display:block;color:#f3d67b}
+#madarBot .mb-close{background:none;border:0;color:#fff;font-size:22px;cursor:pointer;line-height:1}
+#madarBot .mb-msgs{flex:1;overflow:auto;padding:14px;background:linear-gradient(#fffdf7,#fbf4df)}
+#madarBot .mb-msg{max-width:88%;padding:10px 13px;border-radius:16px;line-height:1.8;margin:8px 0;white-space:pre-line;font-size:15px}
+#madarBot .mb-bot{background:#fff;border:1px solid #e7dcc3;border-bottom-right-radius:5px}
+#madarBot .mb-user{background:#0f1e3e;color:#fff;margin-inline-start:auto;border-bottom-left-radius:5px}
+#madarBot .mb-wa{display:inline-block;background:#128c4a;color:#fff!important;text-decoration:none;border-radius:11px;padding:9px 15px;font-weight:800;margin-top:8px}
+#madarBot .mb-quick{display:flex;flex-wrap:wrap;gap:7px;padding:11px 12px;border-top:1px solid #e7dcc3;background:#fff;max-height:128px;overflow:auto}
+#madarBot .mb-quick button{border:1px solid #d4af37;background:#fff8df;color:#0f1e3e;border-radius:999px;padding:7px 12px;font:inherit;font-size:14px;font-weight:700;cursor:pointer}
+#madarBot .mb-quick button:hover{background:#d4af37}
+#madarBot .mb-form{display:flex;gap:8px;padding:11px;border-top:1px solid #e7dcc3;background:#fff}
+#madarBot .mb-form input{flex:1;border:1px solid #cfd4dc;border-radius:13px;padding:11px;font:inherit;min-width:0}
+#madarBot .mb-send{background:#0f1e3e;color:#fff;border:0;border-radius:13px;padding:0 18px;font:inherit;font-weight:800;cursor:pointer}
+</style>
+<button id="madarBotBtn" type="button" aria-haspopup="dialog" aria-expanded="false">💬 اسأل مساعد مدار</button>
+<section id="madarBot" role="dialog" aria-label="محادثة مساعد مدار">
+<div class="mb-head"><div><b>مساعد مدار</b><small>يرد من بيانات النشاط المؤكدة</small></div><button class="mb-close" type="button" aria-label="إغلاق المحادثة">×</button></div>
+<div class="mb-msgs" aria-live="polite"></div>
+<div class="mb-quick"></div>
+<form class="mb-form"><input autocomplete="off" placeholder="اكتب سؤالك هنا…" aria-label="سؤالك"><button class="mb-send" type="submit">إرسال</button></form>
+</section>
+<script>
+(function(){
+const BUSINESS={name:"مدار للزجاج والسيكوريت",whatsapp:"966502724257"};
+const MAPS_LINK="https://www.google.com/maps/place/?q=place_id:ChIJDeL50nEbwhURK6-vT8KqXbM";
+const QUESTIONS=[
+ {id:"prices",label:"كم أسعاركم؟",keys:["سعر","اسعار","أسعار","كم","تكلفه","تكلفة"]},
+ {id:"hours",label:"ما ساعات العمل؟",keys:["ساعات","دوام","يفتح","يقفل","مفتوح"]},
+ {id:"location",label:"أين موقعكم؟",keys:["موقع","عنوان","وين","أين","اين"]},
+ {id:"services",label:"ما خدماتكم؟",keys:["خدمات","خدمه","خدمة","زجاج","مرايا","سيكوريت"]},
+ {id:"delivery",label:"هل توجد خدمة توصيل أو تركيب؟",keys:["توصيل","تركيب","يوصل","يركب"]},
+ {id:"booking",label:"كيف أحجز أو أطلب؟",keys:["حجز","احجز","اطلب","طلب","موعد"]},
+ {id:"payment",label:"ما طرق الدفع؟",keys:["دفع","كاش","شبكه","شبكة","تحويل","تقسيط"]},
+ {id:"warranty",label:"هل يوجد ضمان؟",keys:["ضمان","كفاله","كفالة"]},
+ {id:"human",label:"أريد التحدث مع موظف",keys:["موظف","انسان","إنسان","بشري","اتكلم","أكلم"]}
+];
+const ANSWERS={
+ hours:"ساعات العمل بحسب صفحة النشاط على خرائط Google:\nالأحد إلى الخميس: 9:00 صباحًا – 9:00 مساءً\nالسبت: 12:30 ظهرًا – 9:00 مساءً\nالجمعة: لا تظهر ساعات عمل في الصفحة.",
+ location:"موقعنا بحسب خرائط Google: شارع عبدالله كعكي، خلف مجمع أم القرى الطبي، مكة المكرمة 24352.",
+ services:"تصنيف النشاط في خرائط Google: متجر زجاج ومرايات، واسمه مدار للزجاج والسيكوريت. تفاصيل الأنواع والمقاسات المتاحة لا تظهر في الصفحة، فاسأل النشاط مباشرة عبر واتساب."
+};
+const root=document.getElementById("madarBot"),btn=document.getElementById("madarBotBtn");
+const msgs=root.querySelector(".mb-msgs"),quick=root.querySelector(".mb-quick"),form=root.querySelector(".mb-form"),input=form.querySelector("input");
+const normalize=s=>s.toLowerCase().replace(/[إأآ]/g,"ا").replace(/ة/g,"ه").replace(/[ً-ٟ]/g,"");
+const waLink=t=>"https://wa.me/"+BUSINESS.whatsapp+"?text="+encodeURIComponent(t);
+function add(text,who,action){
+ const div=document.createElement("div");div.className="mb-msg "+(who==="user"?"mb-user":"mb-bot");div.textContent=text;
+ if(action){const a=document.createElement("a");a.className="mb-wa";a.href=action.href;a.target="_blank";a.rel="noopener";a.textContent=action.label;div.append(document.createElement("br"),a)}
+ msgs.appendChild(div);msgs.scrollTop=msgs.scrollHeight;
+}
+function handoff(question,reason){
+ add(reason+"\nأحوّلك إلى واتساب النشاط وسؤالك مكتوب جاهزًا.","bot",{label:"إكمال في واتساب",href:waLink("مرحبًا "+BUSINESS.name+"، "+question)});
+}
+function answer(item){
+ if(item.id==="human")return handoff("أريد التحدث مع موظف.","تمام، التحويل البشري متاح.");
+ if(item.id==="booking")return handoff("أريد الحجز أو الطلب، ما الخطوات؟","الحجز والطلب يتمّان مباشرة مع النشاط حتى لا نعدك بموعد غير مؤكد.");
+ const text=ANSWERS[item.id];
+ if(text){
+   if(item.id==="location")return add(text,"bot",{label:"فتح الموقع في خرائط Google",href:MAPS_LINK});
+   if(item.id==="services")return add(text,"bot",{label:"سؤال النشاط في واتساب",href:waLink("مرحبًا "+BUSINESS.name+"، ما أنواع الزجاج والمرايات والسيكوريت المتاحة لديكم؟")});
+   return add(text,"bot");
+ }
+ const labels={prices:"الأسعار لا تظهر في صفحة النشاط على خرائط Google.",delivery:"خدمة التوصيل أو التركيب لا تظهر في صفحة النشاط على خرائط Google.",payment:"طرق الدفع لا تظهر في صفحة النشاط على خرائط Google.",warranty:"الضمان لا يظهر في صفحة النشاط على خرائط Google."};
+ handoff(item.label,labels[item.id]||"هذه المعلومة غير مؤكدة لديّ.");
+}
+function ask(text,item){
+ add(text,"user");
+ setTimeout(()=>{
+   if(item)return answer(item);
+   const n=normalize(text);let found=null,best=0;
+   QUESTIONS.forEach(q=>q.keys.forEach(k=>{const nk=normalize(k);if(n.includes(nk)&&nk.length>best){best=nk.length;found=q}}));
+   if(found)answer(found);else handoff(text,"لم أجد إجابة مؤكدة لهذا السؤال، ولن أخمّن.");
+ },350);
+}
+QUESTIONS.forEach(q=>{const b=document.createElement("button");b.type="button";b.textContent=q.label;b.onclick=()=>ask(q.label,q);quick.appendChild(b)});
+form.addEventListener("submit",e=>{e.preventDefault();const v=input.value.trim();if(!v)return;input.value="";ask(v)});
+let greeted=false;
+btn.onclick=()=>{
+ const open=root.classList.toggle("open");btn.setAttribute("aria-expanded",open);
+ if(open&&!greeted){greeted=true;add("مرحبًا بك في مدار للزجاج والسيكوريت 👋\nاختر سؤالًا جاهزًا أو اكتب سؤالك، وسأجيب من البيانات المؤكدة أو أحوّلك إلى واتساب.","bot")}
+ if(open)input.focus();
+};
+root.querySelector(".mb-close").onclick=()=>{root.classList.remove("open");btn.setAttribute("aria-expanded","false")};
+})();
+</script>
+
 </body>
 </html>
